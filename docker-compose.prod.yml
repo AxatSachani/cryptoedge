@@ -1,0 +1,44 @@
+services:
+  api:
+    image: ghcr.io/${GHCR_OWNER:?Set GHCR_OWNER}/cryptoedge-api:${CRYPTOEDGE_VERSION:?Set CRYPTOEDGE_VERSION}
+    environment:
+      ENVIRONMENT: production
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in the server environment}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/cryptoedge.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to the public app origin}
+      FX_REFRESH_HOURS: ${FX_REFRESH_HOURS:-6}
+      FX_BACKGROUND_REFRESH_ENABLED: "true"
+    volumes:
+      - cryptoedge_data:/app/data
+      - ./backups:/backups
+    restart: on-failure:5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [cryptoedge_prod]
+
+  web:
+    image: ghcr.io/${GHCR_OWNER:?Set GHCR_OWNER}/cryptoedge-web:${CRYPTOEDGE_VERSION:?Set CRYPTOEDGE_VERSION}
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks: [cryptoedge_prod]
+
+volumes:
+  cryptoedge_data:
+
+networks:
+  cryptoedge_prod:
+    name: cryptoedge_prod
