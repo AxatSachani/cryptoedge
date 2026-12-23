@@ -1,8 +1,10 @@
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 Direction = Literal["LONG", "SHORT"]
+
 
 class TradeIn(BaseModel):
     title: str = Field(default="Untitled Trade", min_length=1, max_length=160)
@@ -27,12 +29,14 @@ class TradeIn(BaseModel):
     actual_exit_price: float | None = Field(default=None, gt=0)
     realized_pnl: float | None = None
 
+
 class TradeOut(TradeIn):
     id: int
     usdt_inr_rate: float | None
     created_at: datetime
     updated_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
 
 class FxOut(BaseModel):
     base: str
@@ -42,11 +46,13 @@ class FxOut(BaseModel):
     fetched_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
+
 class DashboardOut(BaseModel):
     trade_count: int
     long_count: int
     short_count: int
     latest_fx: FxOut | None
+
 
 class PositionSizeIn(BaseModel):
     entry: float = Field(gt=0)
@@ -54,12 +60,14 @@ class PositionSizeIn(BaseModel):
     risk_amount: float = Field(gt=0)
     leverage: float = Field(gt=0, le=1000)
 
+
 class PositionSizeOut(BaseModel):
     quantity: float
     notional: float
     margin: float
     risk_amount: float
     stop_distance_pct: float
+
 
 class MarketOut(BaseModel):
     exchange: str
@@ -76,7 +84,8 @@ class AuthIn(BaseModel):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=8, max_length=200)
 
+
 class AuthOut(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105 (the OAuth token type, not a secret)
     email: str

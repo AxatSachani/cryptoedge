@@ -1,7 +1,9 @@
+import asyncio
 from dataclasses import dataclass
 from typing import Protocol
-import asyncio
+
 import httpx
+
 
 @dataclass
 class MarketSnapshot:
@@ -14,8 +16,10 @@ class MarketSnapshot:
     maker_fee_pct: float | None
     taker_fee_pct: float | None
 
+
 class ExchangeProvider(Protocol):
     async def snapshot(self, symbol: str) -> MarketSnapshot: ...
+
 
 class BinancePublicProvider:
     base = "https://fapi.binance.com"
@@ -30,11 +34,25 @@ class BinancePublicProvider:
             )
         price.raise_for_status()
         mark.raise_for_status()
-        p = price.json(); m = mark.json()
-        return MarketSnapshot(self.name, symbol, float(p["price"]), float(m["markPrice"]), float(m["lastFundingRate"]), 8, None, None)
+        p = price.json()
+        m = mark.json()
+        return MarketSnapshot(
+            self.name,
+            symbol,
+            float(p["price"]),
+            float(m["markPrice"]),
+            float(m["lastFundingRate"]),
+            8,
+            None,
+            None,
+        )
+
 
 PROVIDERS = {"binance": BinancePublicProvider}
 
+
 def provider(name: str) -> ExchangeProvider:
-    try: return PROVIDERS[name.lower()]()
-    except KeyError: raise ValueError(f"Unsupported exchange: {name}")
+    try:
+        return PROVIDERS[name.lower()]()
+    except KeyError:
+        raise ValueError(f"Unsupported exchange: {name}") from None

@@ -43,11 +43,18 @@ def test_directional_profit_loss_and_rr(direction, stops, targets, expected_stop
 
 
 def test_fees_funding_and_fee_adjusted_break_even():
-    result = calculate_trade(trade(
-        direction="LONG", entry_price=100, quantity=1,
-        commission_rate=1, funding_rate=2, funding_periods=1,
-        stop_losses=[90], targets=[110],
-    ))
+    result = calculate_trade(
+        trade(
+            direction="LONG",
+            entry_price=100,
+            quantity=1,
+            commission_rate=1,
+            funding_rate=2,
+            funding_periods=1,
+            stop_losses=[90],
+            targets=[110],
+        )
+    )
     assert result["entry_fee"] == 1
     assert result["funding"] == 2
     assert result["scenarios"][0]["commission"] == pytest.approx(1.9)
@@ -56,22 +63,36 @@ def test_fees_funding_and_fee_adjusted_break_even():
 
 
 def test_negative_funding_is_a_rebate_and_short_break_even():
-    result = calculate_trade(trade(
-        direction="SHORT", entry_price=100, quantity=1,
-        commission_rate=0, funding_rate=-1, funding_periods=2,
-        stop_losses=[110], targets=[90],
-    ))
+    result = calculate_trade(
+        trade(
+            direction="SHORT",
+            entry_price=100,
+            quantity=1,
+            commission_rate=0,
+            funding_rate=-1,
+            funding_periods=2,
+            stop_losses=[110],
+            targets=[90],
+        )
+    )
     assert result["funding"] == -2
     assert result["scenarios"][1]["net"] == 12
     assert result["break_even"] == 102
 
 
 def test_disabled_fees_funding_and_tiny_quantity():
-    result = calculate_trade(trade(
-        quantity=1e-12, commission_rate=10, funding_rate=10,
-        include_entry_fee=False, include_exit_fee=False, include_funding=False,
-        stop_losses=[90], targets=[110],
-    ))
+    result = calculate_trade(
+        trade(
+            quantity=1e-12,
+            commission_rate=10,
+            funding_rate=10,
+            include_entry_fee=False,
+            include_exit_fee=False,
+            include_funding=False,
+            stop_losses=[90],
+            targets=[110],
+        )
+    )
     assert result["entry_fee"] == 0
     assert result["funding"] == 0
     assert result["break_even"] == 100

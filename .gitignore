@@ -17,3 +17,13 @@ htmlcov/
 *.egg-info/
 .mypy_cache/
 .ruff_cache/
+
+# Local AI assistant files and private reports (never committed)
+.claude/
+.cursor/
+.codex/
+.aider*
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+AUDIT-REPORT.md
