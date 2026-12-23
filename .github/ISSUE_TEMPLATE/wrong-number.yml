@@ -1,0 +1,18 @@
+name: Wrong number
+description: A fee, P&L, margin, break-even, liquidation or position size looks wrong.
+labels: ["bug", "calculation"]
+body:
+  - type: textarea
+    id: inputs
+    attributes:
+      label: "The trade's inputs"
+      description: "Direction, leverage, quantity, entry, stops and targets, fee and funding settings. Or paste the trade's JSON from the API."
+    validations: { required: true }
+  - type: textarea
+    id: shown
+    attributes: { label: "What CryptoEdge showed" }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: "What you expected, and how you worked it out", description: "For example the exchange's own calculator, with a link or screenshot." }
+    validations: { required: true }
