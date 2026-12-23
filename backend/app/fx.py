@@ -1,21 +1,26 @@
-from datetime import datetime, timezone, timedelta
-import math
 import logging
+import math
+from datetime import UTC, datetime, timedelta
+
 import httpx
-from sqlalchemy import select, desc
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
+
 from .config import settings
 from .models import FxRate
 
 logger = logging.getLogger(__name__)
 
+
 async def refresh_fx(db: Session, force: bool = False):
-    latest = db.scalar(select(FxRate).where(FxRate.base=="USDT", FxRate.quote=="INR").order_by(desc(FxRate.fetched_at)))
-    now = datetime.now(timezone.utc)
+    latest = db.scalar(
+        select(FxRate).where(FxRate.base == "USDT", FxRate.quote == "INR").order_by(desc(FxRate.fetched_at))
+    )
+    now = datetime.now(UTC)
     if latest and not force:
         fetched = latest.fetched_at
         if fetched.tzinfo is None:
-            fetched = fetched.replace(tzinfo=timezone.utc)
+            fetched = fetched.replace(tzinfo=UTC)
         if now - fetched < timedelta(hours=settings.fx_refresh_hours):
             return latest
 
@@ -40,5 +45,8 @@ async def refresh_fx(db: Session, force: bool = False):
             return latest
         return None
 
+
 def latest_fx(db: Session):
-    return db.scalar(select(FxRate).where(FxRate.base=="USDT", FxRate.quote=="INR").order_by(desc(FxRate.fetched_at)))
+    return db.scalar(
+        select(FxRate).where(FxRate.base == "USDT", FxRate.quote == "INR").order_by(desc(FxRate.fetched_at))
+    )

@@ -23,7 +23,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
 alembic upgrade head
-uvicorn backend.app.main:app --reload --port 8000
+uvicorn backend.app.main:app --reload --port 5172
 ```
 
 In another terminal:
@@ -34,7 +34,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The Vite proxy sends `/api` to `http://localhost:8000`. The API and Swagger UI are at <http://localhost:8000> and <http://localhost:8000/docs>. Local SQLite defaults to `./data/cryptoedge.db`; set `DATABASE_URL` to override it. `alembic upgrade head`, `alembic current`, and `alembic history` run from the repository root without setting `PYTHONPATH`.
+Open <http://localhost:5173>. The Vite proxy sends `/api` to `http://localhost:5172`. The API and Swagger UI are at <http://localhost:5172> and <http://localhost:5172/docs>. Local SQLite defaults to `./data/cryptoedge.db`; set `DATABASE_URL` to override it. `alembic upgrade head`, `alembic current`, and `alembic history` run from the repository root without setting `PYTHONPATH`.
 
 ## Docker development
 
@@ -44,7 +44,7 @@ From the repository root:
 docker compose up --build
 ```
 
-Open the frontend at <http://localhost:5173>, API at <http://localhost:8000>, and Swagger at <http://localhost:8000/docs>. Source changes are mounted for API reload and Vite hot reload. SQLite and frontend dependencies are in named volumes.
+Open the frontend at <http://localhost:5173>, API at <http://localhost:5172>, and Swagger at <http://localhost:5172/docs>. Source changes are mounted for API reload and Vite hot reload. SQLite and frontend dependencies are in named volumes.
 
 Stop the services with:
 

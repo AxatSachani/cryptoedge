@@ -3,23 +3,20 @@
 import logging
 from pathlib import Path
 
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
+from alembic import command
+
 from .db import Base, engine
-from . import models  # Ensure every mapped table is registered on Base.metadata.
 
 logger = logging.getLogger(__name__)
 
 
 def _legacy_schemas() -> dict[str, dict[str, set[str]]]:
     """Column snapshots corresponding to the repository's historical revisions."""
-    latest = {
-        table.name: {column.name for column in table.columns}
-        for table in Base.metadata.sorted_tables
-    }
+    latest = {table.name: {column.name for column in table.columns} for table in Base.metadata.sorted_tables}
     v3 = {name: set(columns) for name, columns in latest.items()}
     v3["trades"] -= {"status", "actual_exit_price", "realized_pnl"}
 

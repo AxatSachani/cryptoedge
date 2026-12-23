@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from backend.app import main
 
 
@@ -35,10 +37,10 @@ def trade_payload(**overrides):
 
 
 def fx_row():
-    from datetime import datetime, timezone
+    from datetime import datetime
     from types import SimpleNamespace
 
-    return SimpleNamespace(base="USDT", quote="INR", rate=83.5, source="test", fetched_at=datetime.now(timezone.utc))
+    return SimpleNamespace(base="USDT", quote="INR", rate=83.5, source="test", fetched_at=datetime.now(UTC))
 
 
 def test_health_uses_database(client):
@@ -54,8 +56,18 @@ def test_auth_and_trade_crud_with_user_isolation(client, monkeypatch):
     monkeypatch.setattr(main, "refresh_fx", fake_refresh)
     alice = account(client)
     bob = account(client, "bob@example.com")
-    assert client.post("/api/auth/register", json={"email": "ALICE@example.com", "password": "correct-horse-battery"}).status_code == 409
-    assert client.post("/api/auth/login", json={"email": "alice@example.com", "password": "wrong-password"}).status_code == 401
+    assert (
+        client.post(
+            "/api/auth/register", json={"email": "ALICE@example.com", "password": "correct-horse-battery"}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/api/auth/login", json={"email": "alice@example.com", "password": "wrong-password"}
+        ).status_code
+        == 401
+    )
     assert client.get("/api/trades").status_code == 401
 
     response = client.post("/api/trades", json=trade_payload(), headers={"Authorization": f"Bearer {alice}"})
@@ -63,18 +75,39 @@ def test_auth_and_trade_crud_with_user_isolation(client, monkeypatch):
     trade_id = response.json()["id"]
     assert response.json()["usdt_inr_rate"] == 83.5
     assert len(client.get("/api/trades", headers={"Authorization": f"Bearer {alice}"}).json()) == 1
-    assert client.get(f"/api/trades/{trade_id}", headers={"Authorization": f"Bearer {bob}"}).status_code == 404
-    assert client.put(f"/api/trades/{trade_id}", json=trade_payload(title="Updated"), headers={"Authorization": f"Bearer {bob}"}).status_code == 404
-    assert client.delete(f"/api/trades/{trade_id}", headers={"Authorization": f"Bearer {bob}"}).status_code == 404
+    assert (
+        client.get(f"/api/trades/{trade_id}", headers={"Authorization": f"Bearer {bob}"}).status_code == 404
+    )
+    assert (
+        client.put(
+            f"/api/trades/{trade_id}",
+            json=trade_payload(title="Updated"),
+            headers={"Authorization": f"Bearer {bob}"},
+        ).status_code
+        == 404
+    )
+    assert (
+        client.delete(f"/api/trades/{trade_id}", headers={"Authorization": f"Bearer {bob}"}).status_code
+        == 404
+    )
 
     analysis = client.get(f"/api/trades/{trade_id}/analysis", headers={"Authorization": f"Bearer {alice}"})
     assert analysis.status_code == 200
     assert len(analysis.json()["scenarios"]) == 4
-    updated = client.put(f"/api/trades/{trade_id}", json=trade_payload(status="CLOSED", actual_exit_price=103000, realized_pnl=25), headers={"Authorization": f"Bearer {alice}"})
+    updated = client.put(
+        f"/api/trades/{trade_id}",
+        json=trade_payload(status="CLOSED", actual_exit_price=103000, realized_pnl=25),
+        headers={"Authorization": f"Bearer {alice}"},
+    )
     assert updated.status_code == 200
     assert updated.json()["status"] == "CLOSED"
-    assert client.get("/api/dashboard", headers={"Authorization": f"Bearer {alice}"}).json()["trade_count"] == 1
-    assert client.delete(f"/api/trades/{trade_id}", headers={"Authorization": f"Bearer {alice}"}).status_code == 204
+    assert (
+        client.get("/api/dashboard", headers={"Authorization": f"Bearer {alice}"}).json()["trade_count"] == 1
+    )
+    assert (
+        client.delete(f"/api/trades/{trade_id}", headers={"Authorization": f"Bearer {alice}"}).status_code
+        == 204
+    )
 
 
 def test_invalid_trade_and_position_sizing_validation(client):

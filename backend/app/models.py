@@ -1,10 +1,14 @@
-from datetime import datetime, timezone
-from sqlalchemy import String, Float, Integer, DateTime, Text, JSON, Index
+from datetime import UTC, datetime
+
+from sqlalchemy import JSON, DateTime, Float, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
+
 from .db import Base
 
+
 def utcnow():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
+
 
 class User(Base):
     __tablename__ = "users"
@@ -13,6 +17,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
 
 class Trade(Base):
     __tablename__ = "trades"
@@ -43,7 +48,9 @@ class Trade(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
+
 Index("ix_trades_updated_at", Trade.updated_at)
+
 
 class FxRate(Base):
     __tablename__ = "fx_rates"
@@ -53,5 +60,6 @@ class FxRate(Base):
     rate: Mapped[float] = mapped_column(Float)
     source: Mapped[str] = mapped_column(String(80))
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
 
 Index("ix_fx_rates_pair_time", FxRate.base, FxRate.quote, FxRate.fetched_at)

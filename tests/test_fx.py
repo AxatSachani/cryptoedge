@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 from sqlalchemy import create_engine
@@ -26,7 +26,7 @@ def test_provider_failure_uses_last_valid_rate_and_keeps_app_available(tmp_path,
     Base.metadata.create_all(engine)
     monkeypatch.setattr(fx.httpx, "AsyncClient", lambda timeout: FailedFxClient())
     with Session(engine) as db:
-        saved = FxRate(base="USDT", quote="INR", rate=83.25, source="cached", fetched_at=datetime.now(timezone.utc))
+        saved = FxRate(base="USDT", quote="INR", rate=83.25, source="cached", fetched_at=datetime.now(UTC))
         db.add(saved)
         db.commit()
         latest = asyncio.run(fx.refresh_fx(db, force=True))

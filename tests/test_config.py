@@ -15,7 +15,9 @@ def test_production_requires_explicit_secure_secret_and_cors():
 
 
 def test_production_accepts_explicit_secret_and_origin():
-    settings = Settings(environment="production", auth_secret="b" * 64, cors_origins="https://cryptoedge.example")
+    settings = Settings(
+        environment="production", auth_secret="b" * 64, cors_origins="https://cryptoedge.example"
+    )
     assert settings.cors_list == ["https://cryptoedge.example"]
 
 
