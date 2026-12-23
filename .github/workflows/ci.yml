@@ -19,7 +19,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version-file: .python-version
+          # The latest 3.12 release; .python-version pins the exact local version for pyenv.
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - name: Install dependencies
