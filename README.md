@@ -1,192 +1,201 @@
-# CryptoEdge
+<p align="center">
+  <img src="docs/images/logo.svg" width="72" height="72" alt="CryptoEdge logo">
+</p>
 
-CryptoEdge is a self-hosted crypto futures calculator, risk sizing tool, market-data viewer, and per-user trade journal. The app uses FastAPI, SQLite, Alembic, React, Vite, Docker, and Nginx. It does not place trades or use private exchange keys.
+<h1 align="center">CryptoEdge</h1>
 
-## Architecture
+<p align="center">
+  <b>Self-hosted crypto futures calculator, position size calculator and trading journal.</b><br>
+  Know your margin, fees, funding, break-even, liquidation and risk-reward <i>before</i> you
+  enter a leveraged trade, and keep a private journal of every trade you take.
+</p>
 
-- FastAPI owns authentication, trade ownership, calculations, public market data, and cached FX history.
-- SQLite is stored at `/app/data/cryptoedge.db` in the persistent `cryptoedge_data` volume.
-- Alembic applies schema upgrades when the single API container starts, before Uvicorn starts. The startup runner recognizes exact schemas from old `create_all` releases, stamps only known revisions, and stops without altering an unrecognized database.
-- The React app is compiled into static files and served by an unprivileged Nginx container. Nginx proxies `/api` over a dedicated Docker network.
-- Development uses the Vite dev server and a separate API container; Vite proxies API requests to the API service.
-- Git tag releases publish the API and web images to GHCR. CI tests code and builds images; release does not deploy to a server.
+<p align="center">
+  <a href="https://github.com/AxatSachani/cryptoedge/actions/workflows/ci.yml"><img src="https://github.com/AxatSachani/cryptoedge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/python-3.12-3776ab" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/FastAPI-SQLite-009688" alt="FastAPI and SQLite">
+  <img src="https://img.shields.io/badge/React_19-Vite_7-61dafb" alt="React 19 and Vite 7">
+  <img src="https://img.shields.io/badge/self--hosted-Docker-2496ed" alt="Self-hosted with Docker">
+</p>
 
-SQLite fits personal, single-server, low-concurrency use. It is not intended for multiple API replicas, many concurrent writers, or a high-traffic hosted service. A future PostgreSQL migration should retain SQLAlchemy models and Alembic history, add a migration/copy step for existing SQLite data, and then change `DATABASE_URL` after verifying the copied records and ownership.
+<p align="center">
+  <img src="docs/images/calculator.png" alt="CryptoEdge futures calculator: margin, notional, entry fee, funding, risk, break-even, estimated liquidation and a scenario table for each stop-loss and take-profit" width="900">
+</p>
 
-## Local development
+CryptoEdge is a free, open-source **crypto futures trading calculator** you run yourself. Enter a
+perpetual futures trade (long or short, leverage, quantity, entry, several stop-losses and
+take-profit targets) and it shows the margin, notional, trading fees, funding cost, net P&L,
+ROI, risk-reward ratio (R:R), break-even price and an estimated liquidation price for every
+scenario. A **risk-based position size calculator** turns "I'll risk 50 USDT" and a stop into a
+quantity. Every trade can be saved to a **private, per-user trade journal** with its result.
 
-Use Python 3.12.11 and Node.js 22.20.0.
+It **never places orders and never asks for exchange API keys**: it is a calculator and a
+journal, not a trading bot. Live prices and funding rates come from Binance's public market
+data, and amounts can also be shown in your local currency (INR, EUR, USD and so on) using a
+cached USDT exchange rate.
+
+## Features
+
+| | |
+| --- | --- |
+| **Futures P&L calculator** | Gross and net P&L, P&L %, ROI on margin and R:R for each stop-loss and target, long or short. |
+| **Fees and funding** | Entry and exit commission %, funding rate × number of funding periods; each can be switched off. |
+| **Break-even and liquidation** | Break-even price after fees and funding; a simple liquidation estimate (clearly labelled: it ignores maintenance margin and risk tiers). |
+| **Position size calculator** | Quantity, notional and margin from your risk amount, entry, stop and leverage. |
+| **Trade journal** | Save, edit and close trades with the exit price and realised P&L. Each account only ever sees its own trades. |
+| **Live market data** | Last price, mark price and funding rate from Binance's public futures API, one click from the calculator. |
+| **Local currency** | Every USDT amount also in your currency (`FX_PROVIDER_CURRENCY`), from a cached CoinGecko rate; each saved trade keeps the rate of its day. |
+| **Self-hosted and private** | Your trades stay in a SQLite file on your own machine or server. No tracking, no third-party accounts. |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/journal.png" alt="Trade journal with saved long and short trades, their status and realised P&L"></td>
+    <td width="50%"><img src="docs/images/sign-in.png" alt="CryptoEdge sign-in page"></td>
+  </tr>
+  <tr>
+    <td align="center">Trade journal</td>
+    <td align="center">Private accounts</td>
+  </tr>
+</table>
+
+## Quick start
+
+### With Docker (easiest)
 
 ```bash
-pyenv local 3.12.11
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r backend/requirements.txt
+git clone https://github.com/AxatSachani/cryptoedge.git
+cd cryptoedge
+docker compose up --build
+```
+
+Open <http://localhost:5173>, create an account and start a trade. The API and its Swagger UI are
+at <http://localhost:5172> and <http://localhost:5172/docs>. Stop it with `docker compose down`
+(`docker compose down -v` also deletes the local database).
+
+### Without Docker
+
+Needs Python 3.12 and Node.js 22.
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r backend/requirements.txt
 alembic upgrade head
 uvicorn backend.app.main:app --reload --port 5172
 ```
 
-In another terminal:
+In a second terminal:
 
 ```bash
 cd frontend
 npm ci
-npm run dev
+npm run dev        # http://localhost:5173, proxies /api to port 5172
 ```
 
-Open <http://localhost:5173>. The Vite proxy sends `/api` to `http://localhost:5172`. The API and Swagger UI are at <http://localhost:5172> and <http://localhost:5172/docs>. Local SQLite defaults to `./data/cryptoedge.db`; set `DATABASE_URL` to override it. `alembic upgrade head`, `alembic current`, and `alembic history` run from the repository root without setting `PYTHONPATH`.
+The local database is `./data/cryptoedge.db` (set `DATABASE_URL` to change it). Settings are
+read from environment variables or `backend/.env`; copy `backend/.env.example` to start.
 
-## Docker development
+### Production
 
-From the repository root:
+`docker-compose.prod.yml` runs the published images behind Nginx. See
+**[docs/deployment.md](docs/deployment.md)** for the environment variables, building and
+publishing images, deploying to a VPS, rollback and SQLite backup and restore.
+
+## Configuration
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `AUTH_SECRET` | dev placeholder | HMAC key that signs sign-in tokens. **Required in production** (32+ random characters). |
+| `CORS_ORIGINS` | localhost | Allowed browser origins. **Required in production.** |
+| `DATABASE_URL` | `sqlite:///./data/cryptoedge.db` | Where trades are stored. |
+| `REGISTRATION_OPEN` | `true` | Set to `false` after creating your own account so nobody else can sign up. |
+| `ACCESS_TOKEN_HOURS` | `24` | How long a sign-in lasts. |
+| `LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_MINUTES` | `10` / `15` | Sign-in for an address is refused for a while after this many failures. |
+| `FX_PROVIDER_CURRENCY` | `inr` | Your local currency, as a CoinGecko `vs_currency` (`eur`, `usd`, `gbp`, ...). |
+| `FX_REFRESH_HOURS` | `6` | How often the exchange rate is refreshed. |
+
+With `ENVIRONMENT=production` the API refuses to start with the placeholder secret or without
+explicit CORS origins.
+
+## How the numbers are calculated
+
+For quantity *q*, entry *E*, exit *X*, leverage *L*, commission *c* % and funding *f* % over *n*
+periods:
+
+- **Notional** = *E* × *q*; **margin** = notional / *L*
+- **Fees** = *E* × *q* × *c* (entry) + *X* × *q* × *c* (exit)
+- **Funding** = notional × *f* × *n*
+- **Net P&L** = (*X* − *E*) × *q* (long, or *E* − *X* for short) − fees − funding; **ROI** = net / margin
+- **R:R** for a target = its net P&L / the largest loss among the stops
+- **Break-even** is the exit price at which net P&L is zero after both fees and funding
+- **Position size** = risk amount / |entry − stop|
+- **Estimated liquidation** = *E* × (1 − 1/*L*) for longs, *E* × (1 + 1/*L*) for shorts. This
+  ignores maintenance margin, risk tiers and mark-price rules, so the exchange will liquidate
+  **earlier** than this. Always check your exchange's own liquidation price.
+
+The formulas live in [`backend/app/calculator.py`](backend/app/calculator.py) and
+[`backend/app/risk.py`](backend/app/risk.py), with tests in `tests/`.
+
+## API
+
+Interactive docs at `/docs` (Swagger) when the API is running. Routes marked 🔒 need
+`Authorization: Bearer <token>` from register or login.
+
+| Method | Path | |
+| --- | --- | --- |
+| `GET` | `/api/health` | API and database status |
+| `POST` | `/api/auth/register`, `/api/auth/login` | Create an account / sign in; returns a token |
+| `GET` | `/api/fx/latest`, `/api/fx/history` | Latest and recent USDT → local currency rates |
+| `POST` | `/api/fx/refresh` 🔒 | Fetch a fresh rate (at most once a minute) |
+| `GET` `POST` | `/api/trades` 🔒 | List / create your trades |
+| `GET` `PUT` `DELETE` | `/api/trades/{id}` 🔒 | Read / update / delete one of your trades |
+| `GET` | `/api/trades/{id}/analysis` 🔒 | Fees, P&L, R:R, break-even and liquidation for a saved trade |
+| `GET` | `/api/dashboard` 🔒 | Trade counts (total, long, short) and the latest rate |
+| `POST` | `/api/risk/position-size` | Position size from risk, entry, stop and leverage |
+| `GET` | `/api/market/binance/{symbol}` 🔒 | Last price, mark price and funding rate |
+
+## Tests and checks
 
 ```bash
-docker compose up --build
+pytest -q                                  # backend: calculator, risk, API, auth, migrations
+ruff check . && ruff format --check .      # lint and formatting
+cd frontend && npm run format:check && npm run typecheck && npm run build
 ```
 
-Open the frontend at <http://localhost:5173>, API at <http://localhost:5172>, and Swagger at <http://localhost:5172/docs>. Source changes are mounted for API reload and Vite hot reload. SQLite and frontend dependencies are in named volumes.
+GitHub Actions runs all of these on every pull request, plus `pip-audit`, `npm audit`, the
+Alembic upgrade, a compose check, both Docker image builds and a gitleaks secret scan.
 
-Stop the services with:
+## Project structure
 
-```bash
-docker compose down
+```text
+backend/app/     FastAPI app: routes (main.py), calculator.py, risk.py, auth.py, fx.py, exchanges.py
+alembic/         database migrations (applied automatically when the API container starts)
+tests/           pytest suite
+frontend/src/    React app (main.tsx, styles.css), served by Nginx in production
+docs/            deployment guide and README images
 ```
 
-`docker compose down -v` deletes named volumes, including the local database. Do not use it casually if you need to retain local data.
+## Tech stack
 
-## Environment configuration
+FastAPI · SQLAlchemy 2 · Alembic · SQLite · Pydantic 2 · React 19 · TypeScript · Vite 7 ·
+Nginx · Docker · GitHub Actions · GHCR
 
-Copy `.env.example` to `.env` on the production server, then replace every example value. `.env` is ignored by Git and excluded from Docker build contexts. Generate a secret with:
+## Contributing
 
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
+Contributions are welcome: bug reports, wrong-number reports, new exchanges, tests and UI
+improvements. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the project rules and how to run
+the checks, and look for issues labelled
+[`good first issue`](https://github.com/AxatSachani/cryptoedge/labels/good%20first%20issue).
+Every pull request is reviewed and merged by the maintainer. Security problems go through
+[SECURITY.md](SECURITY.md), not public issues.
 
-Production requires a non-placeholder `AUTH_SECRET` of at least 32 characters and explicit `CORS_ORIGINS`. Keep `.env` readable only by the deployment account. Never put production secrets in GitHub workflow files or image build arguments. Compose interpolates these settings:
+## Disclaimer
 
-| Variable | Purpose |
-| --- | --- |
-| `GHCR_OWNER` | GitHub owner/org that owns the images |
-| `CRYPTOEDGE_VERSION` | Explicit image version, such as `1.0.0` |
-| `AUTH_SECRET` | HMAC signing secret for bearer tokens |
-| `DATABASE_URL` | Defaults to the persistent SQLite file in the API container |
-| `CORS_ORIGINS` | Comma-separated allowed browser origins; use the public app origin |
-| `FX_REFRESH_HOURS` | FX cache/background refresh interval; defaults to 6 |
-| `HTTP_PORT` | Host port for Nginx; defaults to 80 |
+CryptoEdge is a calculator and a journal for educational and planning use. It is not financial
+advice and not affiliated with any exchange. Leveraged futures trading carries a high risk of
+loss; real fees, funding and liquidation prices depend on your exchange, so check them there
+before you trade.
 
-The `.env.example` contains safe placeholders, not deployable secrets. The API validates production auth secret and CORS settings at startup.
+## License
 
-## Production images and GHCR
-
-Build from the repository root. Substitute an explicit release version:
-
-```bash
-VERSION=1.0.0
-docker build -f backend/Dockerfile -t cryptoedge-api:$VERSION .
-docker build -f frontend/Dockerfile -t cryptoedge-web:$VERSION ./frontend
-docker tag cryptoedge-api:$VERSION ghcr.io/<github-user>/cryptoedge-api:$VERSION
-docker tag cryptoedge-web:$VERSION ghcr.io/<github-user>/cryptoedge-web:$VERSION
-docker login ghcr.io
-docker push ghcr.io/<github-user>/cryptoedge-api:$VERSION
-docker push ghcr.io/<github-user>/cryptoedge-web:$VERSION
-```
-
-The images use pinned Python/runtime dependencies, multi-stage frontend compilation, non-root runtime users where practical, health checks, and separate build contexts. They exclude `.env`, source database files, host `node_modules`, and development/test packages from the production API image.
-
-For GitHub releases, push a semantic version tag:
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-The release workflow publishes versioned API and web images and `latest` to GHCR. Production Compose uses `CRYPTOEDGE_VERSION`, so set an explicit version rather than relying on `latest`. The GHCR package visibility may need to be changed to public, or the VPS must log in using a read-only GitHub token with package access.
-
-## VPS deployment
-
-Install Docker Engine and the Docker Compose plugin on the server. Create a deployment directory and copy `docker-compose.prod.yml` and a populated `.env.example` renamed to `.env` there. Create the backup directory and grant the API container's uid write access:
-
-```bash
-mkdir -p backups
-sudo chown 10001:10001 backups
-```
-
-Set the real values in `.env`, log in to GHCR if the packages are private, and deploy:
-
-```bash
-docker login ghcr.io
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
-docker compose -f docker-compose.prod.yml ps
-docker compose -f docker-compose.prod.yml logs --tail=200
-curl --fail http://localhost/api/health
-```
-
-Only the Nginx web service publishes a port (80 by default). Put TLS termination and HTTPS in front of it using a host reverse proxy or managed proxy. The FastAPI port is not published to the host. The Compose network allows Nginx to reach the API by service name. The stack is intended to run one API instance so Alembic migrations cannot race.
-
-The API container runs the migration bootstrap before Uvicorn starts. Fresh and Alembic-managed databases upgrade to head. Known legacy schemas are stamped at their exact revision and upgraded; an unknown schema fails closed for manual review. A migration failure stops API startup after five attempts and the web service waits for a healthy API. Take a database backup before releases that include migrations. Never auto-downgrade migrations during rollback; restore a tested backup or write a forward migration if a schema repair is needed.
-
-## Rollback
-
-Set the prior image tag, pull it, and recreate services:
-
-```bash
-export CRYPTOEDGE_VERSION=1.0.0
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
-```
-
-Rollback preserves the named SQLite volume. Older application code may not work with a newer schema, so check release migration compatibility and backup the database first. Alembic is never automatically downgraded.
-
-## SQLite backup and restore
-
-The live database is `/app/data/cryptoedge.db` inside the API container and is backed by the named `cryptoedge_data` volume. Do not remove that volume during routine updates. The compose file mounts a host `backups/` directory at `/backups` for backup files.
-
-Create an online-consistent SQLite backup using the SQLite backup API:
-
-```bash
-BACKUP_FILE="cryptoedge-$(date +%F).db"
-docker compose -f docker-compose.prod.yml exec -T -e BACKUP_FILE="$BACKUP_FILE" api \
-  python -c 'import os,sqlite3; source=sqlite3.connect("/app/data/cryptoedge.db"); target=sqlite3.connect("/backups/"+os.environ["BACKUP_FILE"]); source.backup(target); target.close(); source.close()'
-```
-
-Verify the backup before relying on it:
-
-```bash
-docker compose -f docker-compose.prod.yml run --rm --no-deps --entrypoint python api \
-  -c 'import sqlite3; db=sqlite3.connect("/backups/cryptoedge-YYYY-MM-DD.db"); print(db.execute("PRAGMA integrity_check").fetchone()[0]); db.close()'
-```
-
-Replace the filename with the backup you created. `integrity_check` should print `ok`. Keep backups according to your own retention policy; the application does not delete them.
-
-To restore, stop the stack, keep a copy of the current database, then use the SQLite backup API from a one-off API container. Replace the backup filename:
-
-```bash
-docker compose -f docker-compose.prod.yml stop web api
-docker compose -f docker-compose.prod.yml run --rm --no-deps --entrypoint python api \
-  -c 'import sqlite3; source=sqlite3.connect("/backups/cryptoedge-YYYY-MM-DD.db"); target=sqlite3.connect("/app/data/cryptoedge.db"); source.backup(target); target.close(); source.close()'
-docker compose -f docker-compose.prod.yml up -d
-```
-
-## API and application behavior
-
-- Register and login issue signed bearer tokens. Passwords are stored as scrypt hashes. Trades and dashboard data are scoped to the authenticated user.
-- `/api/health` checks the API process and database connection without depending on FX or exchange providers.
-- `/api/fx/latest` and `/api/fx/refresh` return cached USDT/INR data. Valid rates are recorded in SQLite, refresh is attempted about every six hours, and provider failures use the last known value when one exists.
-- Binance integration uses public futures endpoints only. No private API keys or order execution are implemented.
-- The displayed `Estimated Liquidation` omits maintenance margin, risk tiers, mark-price behavior, margin mode, fees, and exchange-specific rules. It is not an exchange liquidation price.
-
-The calculator models one quantity across each stop/target scenario. Fees are percentages of entry and exit notional. Funding is modeled as a notional percentage times the configured number of periods.
-
-## Checks
-
-```bash
-pytest -q
-(cd frontend && npm ci && npm run build)
-docker compose config
-docker compose -f docker-compose.prod.yml config
-docker compose build
-docker compose -f docker-compose.prod.yml pull
-```
-
-GitHub Actions runs backend tests, Alembic commands, frontend build, Compose validation, and Docker builds. The release workflow publishes images only; it does not connect to or deploy to a VPS.
+[Apache License 2.0](LICENSE)
