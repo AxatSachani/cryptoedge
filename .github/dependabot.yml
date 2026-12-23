@@ -5,6 +5,10 @@ updates:
     directory: /frontend
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore:
+      # TypeScript 7 is the new native compiler: moving to it is its own tested change.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       react: { patterns: ["react", "react-dom", "@types/react", "@types/react-dom"] }
       vite: { patterns: ["vite", "@vitejs/*"] }
@@ -18,6 +22,11 @@ updates:
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
+    ignore:
+      # A new Python 3.x release (3.12 -> 3.13) is a planned upgrade, not a weekly bump.
+      # 3.12 gets security fixes until October 2028.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: docker
     directory: /frontend
     schedule: { interval: weekly }

@@ -75,7 +75,7 @@ at <http://localhost:5172> and <http://localhost:5172/docs>. Stop it with `docke
 
 ### Without Docker
 
-Needs Python 3.12 and Node.js 22.
+Needs Python 3.12 and Node.js 26.
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
