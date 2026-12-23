@@ -43,7 +43,7 @@ good summary.
 
 ## Local setup and checks
 
-Needs Python 3.12 and Node 22 (or just Docker).
+Needs Python 3.12 and Node 26 (or just Docker).
 
 ```sh
 python3.12 -m venv .venv && source .venv/bin/activate
