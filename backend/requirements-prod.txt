@@ -17,7 +17,7 @@ httpx==0.29.0
 anyio==4.16.0
 certifi==2026.11.20
 httpcore==1.0.9
-idna==3.20
+idna==3.22
 alembic==1.16.5
 Mako==1.4.3
 MarkupSafe==3.0.4
