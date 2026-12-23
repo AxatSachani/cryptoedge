@@ -14,8 +14,19 @@ class Settings(BaseSettings):
     auth_secret: str = "change-this-in-production"  # noqa: S105
     access_token_hours: int = Field(default=24, ge=1, le=720)
     fx_background_refresh_enabled: bool = True
+    # Anyone who can reach the app can create an account while this is true. A personal
+    # install can set it to false after creating its own account.
+    registration_open: bool = True
+    # Sign-in for one email address is refused (429) after this many failures in the window.
+    login_max_failures: int = Field(default=10, ge=1, le=1000)
+    login_window_minutes: int = Field(default=15, ge=1, le=1440)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @property
+    def fx_quote(self) -> str:
+        """The local currency USDT is converted to, as an ISO code (INR, EUR, ...)."""
+        return self.fx_provider_currency.strip().upper()
 
     @property
     def cors_list(self):

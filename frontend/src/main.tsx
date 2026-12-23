@@ -27,7 +27,7 @@ type Trade = {
   actual_exit_price?: number | null;
   realized_pnl?: number | null;
 };
-type Fx = { rate: number; source: string; fetched_at: string };
+type Fx = { rate: number; quote: string; source: string; fetched_at: string };
 type Market = { last: number | null; mark: number | null; funding_rate: number | null };
 type PositionSize = { quantity: number; notional: number; margin: number; stop_distance_pct: number };
 type Analysis = {
@@ -204,8 +204,12 @@ function Auth() {
     </div>
   );
 }
+// Signed out: the sign-in form. Signed in: the app. (Hooks can't follow an early return.)
+function Root() {
+  return localStorage.getItem("cryptoedge_token") ? <App /> : <Auth />;
+}
+
 function App() {
-  if (!localStorage.getItem("cryptoedge_token")) return <Auth />;
   const [trade, setTrade] = useState<Trade>(empty),
     [trades, setTrades] = useState<Trade[]>([]),
     [analysis, setAnalysis] = useState<Analysis | null>(null),
@@ -225,7 +229,8 @@ function App() {
     else {
       setFx(null);
       setError(
-        (current) => current || "USDT/INR is temporarily unavailable; trade journal remains available.",
+        (current) =>
+          current || "The USDT exchange rate is temporarily unavailable; the trade journal still works.",
       );
     }
   };
@@ -337,7 +342,13 @@ function App() {
       setError(messageOf(e, "Could not delete trade."));
     }
   };
-  const inr = (x: number | null | undefined) => (x == null || !fx?.rate ? "—" : "₹" + money(x * fx.rate));
+  // Amounts in the local currency set on the server (FX_PROVIDER_CURRENCY), e.g. INR or EUR.
+  const quote = fx?.quote ?? "";
+  const inLocal = (x: number | null | undefined) =>
+    x == null || !Number.isFinite(x) || !quote
+      ? "—"
+      : new Intl.NumberFormat(undefined, { style: "currency", currency: quote }).format(x);
+  const local = (x: number | null | undefined) => (x == null || !fx?.rate ? "—" : inLocal(x * fx.rate));
   return (
     <div className="app">
       <header>
@@ -349,7 +360,7 @@ function App() {
           </div>
         </div>
         <div className="fx">
-          <b>USDT/INR ₹{money(fx?.rate)}</b>
+          <b>{fx ? `USDT/${quote} ${inLocal(fx.rate)}` : "USDT rate"}</b>
           <span>
             {fx ? `${fx.source} • ${new Date(fx.fetched_at).toLocaleString()}` : "Rate unavailable"}
           </span>
@@ -515,6 +526,12 @@ function App() {
             <div className="marketbar">
               <button
                 className="small"
+                disabled={trade.exchange !== "binance"}
+                title={
+                  trade.exchange === "binance"
+                    ? undefined
+                    : "Choose Binance as the exchange to fetch live prices"
+                }
                 onClick={async () => {
                   try {
                     setMarket(
@@ -600,22 +617,22 @@ function App() {
           <main className="main">
             <div className="cards">
               {[
-                ["Margin", analysis?.margin, inr(analysis?.margin), "blue"],
-                ["Position notional", analysis?.notional, inr(analysis?.notional), ""],
-                ["Entry fee", analysis?.entry_fee, inr(analysis?.entry_fee), "amber"],
-                ["Funding", analysis?.funding, inr(analysis?.funding), "amber"],
-                ["Risk", analysis?.risk, inr(analysis?.risk), "red"],
+                ["Margin", analysis?.margin, local(analysis?.margin), "blue"],
+                ["Position notional", analysis?.notional, local(analysis?.notional), ""],
+                ["Entry fee", analysis?.entry_fee, local(analysis?.entry_fee), "amber"],
+                ["Funding", analysis?.funding, local(analysis?.funding), "amber"],
+                ["Risk", analysis?.risk, local(analysis?.risk), "red"],
                 [
                   "Risk / margin",
                   analysis?.risk_pct_margin,
                   analysis?.risk_pct_margin == null ? "—" : analysis.risk_pct_margin.toFixed(2) + "%",
                   "red",
                 ],
-                ["Break-even", analysis?.break_even, inr(analysis?.break_even), "blue"],
+                ["Break-even", analysis?.break_even, local(analysis?.break_even), "blue"],
                 [
                   "Estimated Liquidation",
                   analysis?.liquidation_estimate,
-                  inr(analysis?.liquidation_estimate),
+                  local(analysis?.liquidation_estimate),
                   "red",
                 ],
               ].map(([a, b, c, cl]) => (
@@ -671,8 +688,8 @@ function App() {
             <section className="panel economics">
               <h2>Calculation notes</h2>
               <div className="notes">
-                <span>✓ Saved trades store the USDT/INR rate snapshot.</span>
-                <span>✓ USDT/INR refreshes on a six-hour cache.</span>
+                <span>✓ Saved trades store a snapshot of the USDT rate.</span>
+                <span>✓ The USDT rate is cached and refreshed every few hours.</span>
                 <span>✓ Liquidation is estimated; maintenance margin and risk tiers vary by exchange.</span>
                 <span>✓ Mark price, margin mode, fees and exchange rules affect liquidation.</span>
               </div>
@@ -708,7 +725,7 @@ function App() {
                       {t.leverage}x • Entry {money(t.entry_price)}
                     </div>
                     <small>
-                      USDT/INR snapshot: ₹{money(t.usdt_inr_rate)} • Status: {t.status || "OPEN"}
+                      USDT/{quote} snapshot: {inLocal(t.usdt_inr_rate)} • Status: {t.status || "OPEN"}
                       {t.realized_pnl != null ? ` • Realized P&L ${money(t.realized_pnl)} USDT` : ""}
                     </small>
                   </div>
@@ -736,4 +753,4 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Root />);

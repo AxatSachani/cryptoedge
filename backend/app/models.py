@@ -22,7 +22,8 @@ class User(Base):
 class Trade(Base):
     __tablename__ = "trades"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(Integer, index=True, default=1)
+    # No default: every trade is created with its owner's ID (main.create_trade).
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
     title: Mapped[str] = mapped_column(String(160), default="Untitled Trade")
     symbol: Mapped[str] = mapped_column(String(40), default="BTC/USDT")
     direction: Mapped[str] = mapped_column(String(5))

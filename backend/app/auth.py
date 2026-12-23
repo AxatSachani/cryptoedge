@@ -39,6 +39,11 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+# Checked against when an email has no account, so a failed sign-in takes as long either way
+# and response times don't reveal which addresses are registered.
+DUMMY_PASSWORD_HASH = hash_password(os.urandom(16).hex())
+
+
 def issue_token(user_id: int) -> str:
     payload = {"sub": str(user_id), "exp": int(time.time()) + settings.access_token_hours * 3600}
     body = _b64(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode())

@@ -1,21 +1,28 @@
 import asyncio
 import logging
+import math
+import re
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import desc, select, text
 from sqlalchemy.orm import Session
 
-from .auth import current_user, hash_password, issue_token, verify_password
+from .auth import DUMMY_PASSWORD_HASH, current_user, hash_password, issue_token, verify_password
 from .calculator import calculate_trade
 from .config import settings
 from .db import SessionLocal, get_db
 from .exchanges import provider
 from .fx import latest_fx, refresh_fx
 from .models import FxRate, Trade, User
+from .ratelimit import FailureLimiter
 from .risk import position_size
 from .schemas import (
+    SYMBOL_PATTERN,
     AuthIn,
     AuthOut,
     DashboardOut,
@@ -28,6 +35,8 @@ from .schemas import (
 )
 
 logger = logging.getLogger(__name__)
+
+login_failures = FailureLimiter(settings.login_max_failures, settings.login_window_minutes * 60)
 
 
 async def fx_loop():
@@ -69,6 +78,22 @@ app.add_middleware(
 )
 
 
+def _printable(value):
+    """Validation errors echo the input back; Infinity and NaN can't be written as JSON."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _printable(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_printable(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": _printable(jsonable_encoder(exc.errors()))})
+
+
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
@@ -84,7 +109,7 @@ async def fx_latest(db: Session = Depends(get_db)):
 
 
 @app.post("/api/fx/refresh", response_model=FxOut)
-async def fx_refresh(db: Session = Depends(get_db)):
+async def fx_refresh(db: Session = Depends(get_db), _user=Depends(current_user)):
     row = await refresh_fx(db, force=True)
     if row is None:
         raise HTTPException(503, "FX rate is temporarily unavailable")
@@ -95,7 +120,7 @@ async def fx_refresh(db: Session = Depends(get_db)):
 def fx_history(limit: int = Query(100, ge=1, le=1000), db: Session = Depends(get_db)):
     return db.scalars(
         select(FxRate)
-        .where(FxRate.base == "USDT", FxRate.quote == "INR")
+        .where(FxRate.base == "USDT", FxRate.quote == settings.fx_quote)
         .order_by(desc(FxRate.fetched_at))
         .limit(limit)
     ).all()
@@ -103,6 +128,8 @@ def fx_history(limit: int = Query(100, ge=1, le=1000), db: Session = Depends(get
 
 @app.post("/api/auth/register", response_model=AuthOut, status_code=201)
 def register(payload: AuthIn, db: Session = Depends(get_db)):
+    if not settings.registration_open:
+        raise HTTPException(403, "Registration is closed on this server")
     email = payload.email.strip().lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(409, "Email already registered")
@@ -115,9 +142,21 @@ def register(payload: AuthIn, db: Session = Depends(get_db)):
 
 @app.post("/api/auth/login", response_model=AuthOut)
 def login(payload: AuthIn, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
-    if not user or not verify_password(payload.password, user.password_hash):
+    email = payload.email.strip().lower()
+    retry_after = login_failures.retry_after(email)
+    if retry_after is not None:
+        raise HTTPException(
+            429,
+            "Too many failed sign-in attempts. Try again later.",
+            headers={"Retry-After": str(math.ceil(retry_after))},
+        )
+    user = db.scalar(select(User).where(User.email == email))
+    # Always check a password, so unknown addresses fail as slowly as wrong passwords.
+    password_ok = verify_password(payload.password, user.password_hash if user else DUMMY_PASSWORD_HASH)
+    if not user or not password_ok or not user.is_active:
+        login_failures.record_failure(email)
         raise HTTPException(401, "Invalid credentials")
+    login_failures.reset(email)
     return {"access_token": issue_token(user.id), "email": user.email}
 
 
@@ -192,7 +231,10 @@ def position_size_endpoint(payload: PositionSizeIn):
 
 
 @app.get("/api/market/{exchange}/{symbol:path}", response_model=MarketOut)
-async def market_snapshot(exchange: str, symbol: str):
+async def market_snapshot(exchange: str, symbol: str, _user=Depends(current_user)):
+    # Signed-in only: this calls the exchange from the server, so it must not be an open proxy.
+    if not re.fullmatch(SYMBOL_PATTERN, symbol):
+        raise HTTPException(400, "Invalid symbol")
     try:
         return await provider(exchange).snapshot(symbol)
     except ValueError as e:
