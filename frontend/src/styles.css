@@ -133,6 +133,11 @@ nav button.active {
   align-items: center;
   margin-bottom: 15px;
 }
+/* A primary button in a panel header sizes to its label instead of filling the row. */
+.panel-head .primary {
+  width: auto;
+  padding: 8px 14px;
+}
 .field {
   display: block;
   margin-bottom: 10px;

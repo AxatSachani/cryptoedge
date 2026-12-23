@@ -8,6 +8,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to the public app origin}
       FX_REFRESH_HOURS: ${FX_REFRESH_HOURS:-6}
       FX_BACKGROUND_REFRESH_ENABLED: "true"
+      FX_PROVIDER_CURRENCY: ${FX_PROVIDER_CURRENCY:-inr}
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-true}
     volumes:
       - cryptoedge_data:/app/data
       - ./backups:/backups

@@ -11,17 +11,25 @@ from .models import FxRate
 
 logger = logging.getLogger(__name__)
 
+BASE = "USDT"
+# A forced refresh (the refresh button) still reuses a rate this recent, so repeated clicks
+# can't hammer the provider or fill the table.
+MIN_FORCED_REFRESH = timedelta(seconds=60)
+
 
 async def refresh_fx(db: Session, force: bool = False):
     latest = db.scalar(
-        select(FxRate).where(FxRate.base == "USDT", FxRate.quote == "INR").order_by(desc(FxRate.fetched_at))
+        select(FxRate)
+        .where(FxRate.base == BASE, FxRate.quote == settings.fx_quote)
+        .order_by(desc(FxRate.fetched_at))
     )
     now = datetime.now(UTC)
-    if latest and not force:
+    if latest:
         fetched = latest.fetched_at
         if fetched.tzinfo is None:
             fetched = fetched.replace(tzinfo=UTC)
-        if now - fetched < timedelta(hours=settings.fx_refresh_hours):
+        fresh_for = MIN_FORCED_REFRESH if force else timedelta(hours=settings.fx_refresh_hours)
+        if now - fetched < fresh_for:
             return latest
 
     params = {"ids": settings.fx_provider_asset, "vs_currencies": settings.fx_provider_currency}
@@ -33,7 +41,7 @@ async def refresh_fx(db: Session, force: bool = False):
             rate = float(payload[settings.fx_provider_asset][settings.fx_provider_currency])
             if not math.isfinite(rate) or rate <= 0:
                 raise ValueError("FX provider returned an invalid rate")
-            row = FxRate(base="USDT", quote="INR", rate=rate, source="CoinGecko", fetched_at=now)
+            row = FxRate(base=BASE, quote=settings.fx_quote, rate=rate, source="CoinGecko", fetched_at=now)
             db.add(row)
             db.commit()
             db.refresh(row)
@@ -48,5 +56,7 @@ async def refresh_fx(db: Session, force: bool = False):
 
 def latest_fx(db: Session):
     return db.scalar(
-        select(FxRate).where(FxRate.base == "USDT", FxRate.quote == "INR").order_by(desc(FxRate.fetched_at))
+        select(FxRate)
+        .where(FxRate.base == BASE, FxRate.quote == settings.fx_quote)
+        .order_by(desc(FxRate.fetched_at))
     )

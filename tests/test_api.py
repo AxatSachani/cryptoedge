@@ -131,5 +131,7 @@ def test_fx_refresh_and_latest_are_cached_response_shape(client, monkeypatch):
     latest = client.get("/api/fx/latest")
     assert latest.status_code == 200
     assert latest.json()["source"] == "test"
-    refreshed = client.post("/api/fx/refresh")
+    assert client.post("/api/fx/refresh").status_code == 401
+    token = account(client)
+    refreshed = client.post("/api/fx/refresh", headers={"Authorization": f"Bearer {token}"})
     assert refreshed.status_code == 200
